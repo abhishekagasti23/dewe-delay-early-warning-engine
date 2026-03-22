@@ -1,0 +1,48 @@
+name: DEWE CI/CD
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Validate imports
+        run: |
+          python -c "from ml_engine import DEWEModel; print('ml_engine OK')"
+          python -c "from parser import ScheduleParser; print('parser OK')"
+          python -c "from demo_data import generate_demo_schedule; print('demo_data OK')"
+
+      - name: Smoke test pipeline
+        run: |
+          python - << 'PYEOF'
+          from ml_engine import DEWEModel
+          from demo_data import generate_demo_schedule
+
+          # Generate demo schedule
+          df = generate_demo_schedule()
+          print(f"Demo data OK — {len(df)} activities")
+
+          # Train and predict
+          model = DEWEModel()
+          model.train(df)
+          predictions = model.predict(df)
+          high_risk = (predictions["delay_probability"] >= 0.7).sum()
+          print(f"Model OK — AUC: {model.auc:.3f} | F1: {model.f1:.3f}")
+          print(f"Predictions OK — {len(predictions)} activities | {high_risk} high risk")
+          PYEOF
